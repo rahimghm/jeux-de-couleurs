@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>ChromaVision</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#08080e;
+  --surface:rgba(255,255,255,0.06);
+  --border:rgba(255,255,255,0.1);
+  --text:rgba(255,255,255,0.92);
+  --muted:rgba(255,255,255,0.42);
+  --dim:rgba(255,255,255,0.15);
+  --green:#1D9E75;
+  --red:#E24B4A;
+  --amber:#EF9F27;
+}
+html,body{
+  height:100%; width:100%;
+  background:var(--bg);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Inter',sans-serif;
+  color:var(--text);
+  overflow:hidden;
+  position:fixed;
+}
+
+.screen{
+  position:fixed; inset:0;
+  display:none; flex-direction:column;
+  align-items:center; justify-content:center;
+  padding:
+    max(env(safe-area-inset-top,0px),20px)
+    max(env(safe-area-inset-right,0px),20px)
+    max(env(safe-area-inset-bottom,0px),20px)
+    max(env(safe-area-inset-left,0px),20px);
+}
+.screen.show{display:flex; animation:fadeIn .32s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.btn{
+  width:100%; max-width:320px;
+  padding:17px;
+  border-radius:18px; border:none;
+  font-size:17px; font-weight:600;
+  cursor:pointer; font-family:inherit;
+  letter-spacing:.2px;
+  transition:transform .12s,opacity .15s;
+  user-select:none;
+}
+.btn:active{transform:scale(.96);}
+.btn-primary{background:#fff; color:#08080e;}
+.btn-ghost{background:var(--surface); color:rgba(255,255,255,.6); border:0.5px solid var(--border);}
+
+/* ══ START ══ */
+#s-start{background:var(--bg);}
+.start-inner{
+  display:flex; flex-direction:column;
+  align-items:center; text-align:center;
+  width:100%; max-width:360px;
+  padding:0 20px;
+}
+.logo-wrap{
+  width:88px; height:88px;
+  border-radius:26px;
+  margin-bottom:30px;
+  position:relative; overflow:hidden;
+  flex-shrink:0;
+}
+.logo-conic{
+  position:absolute; inset:0;
+  background:conic-gradient(
+    #ff6b6b 0deg,#ffd93d 60deg,#6bcb77 120deg,
+    #4d96ff 180deg,#c77dff 240deg,#ff6b6b 300deg);
+}
+.logo-hole{
+  position:absolute;
+  inset:20px;
+  border-radius:10px;
+  background:var(--bg);
+}
+.start-title{
+  font-size:42px; font-weight:800;
+  letter-spacing:-2px; line-height:1.05;
+  margin-bottom:14px;
+  background:linear-gradient(135deg,#fff 30%,rgba(255,255,255,.38));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.start-sub{
+  font-size:15px; color:var(--muted); line-height:1.7;
+  margin-bottom:32px; max-width:270px;
+}
+.pills{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:36px;}
+.pill{
+  padding:6px 14px; border-radius:20px;
+  font-size:12px; font-weight:500;
+  background:var(--surface); border:0.5px solid var(--border);
+  color:var(--muted);
+}
+.kpis{display:flex; gap:10px; width:100%; margin-bottom:32px;}
+.kpi{
+  flex:1; padding:12px 8px;
+  background:var(--surface); border:0.5px solid var(--border);
+  border-radius:14px; text-align:center;
+}
+.kpi-l{font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:4px;}
+.kpi-v{font-size:22px; font-weight:700; color:var(--text);}
+
+/* ══ MEMORIZE ══ */
+#s-memorize{padding:0;}
+.mem-full{
+  position:absolute; inset:0;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:22px;
+  background:rgba(0,0,0,.2);
+}
+.mem-badge{
+  font-size:11px; letter-spacing:3px; text-transform:uppercase;
+  color:rgba(255,255,255,.6);
+  background:rgba(0,0,0,.28);
+  padding:8px 22px; border-radius:30px;
+  border:0.5px solid rgba(255,255,255,.18);
+}
+#mem-hex{
+  font-size:clamp(28px,8vw,46px); font-weight:700;
+  letter-spacing:6px; color:rgba(255,255,255,.95);
+  font-family:'Courier New',monospace;
+  text-shadow:0 4px 28px rgba(0,0,0,.55);
+}
+.mem-ring{width:88px; height:88px; position:relative; margin-top:6px;}
+.mem-ring svg{transform:rotate(-90deg);}
+#timer-circle{
+  stroke-dasharray:220; stroke-dashoffset:0;
+  transition:stroke-dashoffset .08s linear;
+}
+#timer-num{
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:28px; font-weight:700;
+  color:rgba(255,255,255,.92);
+}
+.mem-hint{font-size:13px; color:rgba(255,255,255,.38); letter-spacing:.5px;}
+
+/* ══ PICK ══ */
+#s-pick{background:var(--bg); padding:0; justify-content:flex-start;}
+.pick-inner{
+  width:100%; height:100%;
+  display:flex; flex-direction:column;
+  padding:
+    max(env(safe-area-inset-top,0px),16px)
+    16px
+    max(env(safe-area-inset-bottom,0px),16px)
+    16px;
+  gap:11px;
+}
+.prog-row{display:flex; gap:5px;}
+.dot{flex:1; height:3px; border-radius:2px; background:rgba(255,255,255,.1); transition:background .4s;}
+.dot.ok{background:var(--green);}
+.dot.miss{background:var(--red);}
+.dot.cur{background:rgba(255,255,255,.5);}
+
+.pick-hdr{display:flex; align-items:center; gap:12px;}
+#pick-swatch{
+  width:52px; height:52px; border-radius:14px;
+  background:rgba(255,255,255,.05); border:1px solid var(--border);
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; color:var(--dim); flex-shrink:0;
+  transition:background .2s;
+}
+.pick-info{flex:1;}
+.pick-lbl{font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:4px;}
+.pick-hex{font-size:15px; font-weight:600; color:var(--text); font-family:'Courier New',monospace;}
+
+.stats-row{display:flex; gap:8px;}
+.stat{
+  flex:1; padding:10px 8px;
+  background:var(--surface); border:0.5px solid var(--border);
+  border-radius:12px; text-align:center;
+}
+.stat-l{font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:3px;}
+.stat-v{font-size:20px; font-weight:700;}
+
+.spectrum-wrap{
+  position:relative; border-radius:16px; overflow:hidden;
+  flex:1; min-height:0;
+  border:0.5px solid var(--border);
+  cursor:crosshair;
+}
+#spectrum{display:block; width:100%; height:100%;}
+#cursor-dot{
+  position:absolute;
+  width:24px; height:24px; border-radius:50%;
+  border:3px solid #fff; pointer-events:none;
+  transform:translate(-50%,-50%); display:none;
+  box-shadow:0 0 0 2px rgba(0,0,0,.4);
+}
+
+.hue-wrap{
+  height:36px; border-radius:12px;
+  border:0.5px solid var(--border);
+  cursor:pointer; position:relative; flex-shrink:0;
+  overflow:visible;
+}
+#hue-canvas{display:block; width:100%; height:36px; border-radius:12px;}
+#hue-thumb{
+  position:absolute; top:50%; transform:translateY(-50%);
+  width:24px; height:24px; border-radius:50%;
+  border:3px solid #fff; pointer-events:none; margin-left:-12px;
+  box-shadow:0 0 0 2px rgba(0,0,0,.35);
+}
+
+#ok-btn{max-width:none; margin-top:2px;}
+
+/* ══ RESULT ══ */
+#s-result{background:var(--bg); gap:26px; padding:28px 24px;}
+.res-compare{display:flex; gap:12px; width:100%; max-width:360px;}
+.res-sw{
+  flex:1; height:120px; border-radius:18px;
+  border:0.5px solid rgba(255,255,255,.1);
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:7px;
+}
+.res-sw .rl{font-size:10px; letter-spacing:2px; text-transform:uppercase; opacity:.55;}
+.res-sw .rh{font-size:14px; font-weight:700; font-family:'Courier New',monospace;}
+
+.big-score{text-align:center;}
+.score-n{
+  font-size:88px; font-weight:800; line-height:1;
+  background:linear-gradient(135deg,#fff 20%,rgba(255,255,255,.32));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.score-p{font-size:30px; color:var(--muted); font-weight:400;}
+.score-msg{font-size:17px; color:var(--muted); margin-top:10px;}
+
+.res-btns{display:flex; flex-direction:column; gap:10px; width:100%; max-width:320px;}
+
+/* ══ FINAL ══ */
+#s-final{background:var(--bg); gap:20px; padding:32px 24px; overflow-y:auto;}
+.final-ring{width:160px; height:160px; position:relative; flex-shrink:0;}
+.final-ring svg{transform:rotate(-90deg);}
+#final-arc{
+  stroke-dasharray:452; stroke-dashoffset:452;
+  transition:stroke-dashoffset 1.9s cubic-bezier(.16,1,.3,1);
+}
+.f-center{
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  flex-direction:column; gap:2px;
+}
+.f-center .fn{font-size:42px; font-weight:800; color:var(--text);}
+.f-center .fp{font-size:14px; color:var(--muted);}
+.final-grade{font-size:24px; font-weight:700; text-align:center;}
+.final-sub{font-size:14px; color:var(--muted); text-align:center;}
+.history-grid{display:flex; gap:7px; flex-wrap:wrap; justify-content:center; max-width:340px;}
+.hpip{
+  width:44px; height:44px; border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:13px; font-weight:700;
+}
+.final-btns{display:flex; flex-direction:column; gap:10px; width:100%; max-width:320px;}
+</style>
+</head>
+<body>
+
+<!-- START -->
+<div id="s-start" class="screen show">
+  <div class="start-inner">
+    <div class="logo-wrap"><div class="logo-conic"></div><div class="logo-hole"></div></div>
+    <div class="start-title">Chroma<br>Vision</div>
+    <div class="start-sub">Mémorise une couleur en 5 secondes, puis retrouve-la dans tout le spectre.</div>
+    <div class="pills">
+      <span class="pill">10 rounds</span>
+      <span class="pill">spectre complet</span>
+      <span class="pill">score 0–100%</span>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-l">Rounds</div><div class="kpi-v">10</div></div>
+      <div class="kpi"><div class="kpi-l">Temps</div><div class="kpi-v">5s</div></div>
+      <div class="kpi"><div class="kpi-l">Record</div><div class="kpi-v" id="best-start">—</div></div>
+    </div>
+    <button class="btn btn-primary" onclick="startGame()">Commencer</button>
+  </div>
+</div>
+
+<!-- MEMORIZE -->
+<div id="s-memorize" class="screen">
+  <div class="mem-full">
+    <div class="mem-badge" id="mem-round-tag">round 1 / 10</div>
+    <div id="mem-hex">#——————</div>
+    <div class="mem-ring">
+      <svg width="88" height="88" viewBox="0 0 88 88">
+        <circle cx="44" cy="44" r="35" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="6"/>
+        <circle id="timer-circle" cx="44" cy="44" r="35" fill="none"
+          stroke="rgba(255,255,255,0.85)" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+      <div id="timer-num">5</div>
+    </div>
+    <div class="mem-hint">grave cette couleur dans ta mémoire…</div>
+  </div>
+</div>
+
+<!-- PICK -->
+<div id="s-pick" class="screen">
+  <div class="pick-inner">
+    <div class="prog-row" id="prog"></div>
+    <div class="pick-hdr">
+      <div id="pick-swatch">?</div>
+      <div class="pick-info">
+        <div class="pick-lbl">retrouve la couleur mémorisée</div>
+        <div class="pick-hex" id="pick-hex-disp">clique sur le spectre</div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><div class="stat-l">Round</div><div class="stat-v" id="rnd-disp">1/10</div></div>
+      <div class="stat"><div class="stat-l">Moyenne</div><div class="stat-v" id="avg-disp">—</div></div>
+      <div class="stat"><div class="stat-l">Meilleur</div><div class="stat-v" id="best-disp">—</div></div>
+    </div>
+    <div class="spectrum-wrap" id="spectrum-wrap">
+      <canvas id="spectrum"></canvas>
+      <div id="cursor-dot"></div>
+    </div>
+    <div class="hue-wrap" id="hue-wrap">
+      <canvas id="hue-canvas"></canvas>
+      <div id="hue-thumb"></div>
+    </div>
+    <button class="btn btn-primary" id="ok-btn" style="opacity:.32;pointer-events:none;" onclick="submitPick()">OK</button>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="s-result" class="screen">
+  <div class="res-compare" id="res-compare"></div>
+  <div class="big-score">
+    <span class="score-n" id="res-num">0</span><span class="score-p">%</span>
+    <div class="score-msg" id="res-msg"></div>
+  </div>
+  <div class="res-btns">
+    <button class="btn btn-primary" id="next-btn" onclick="nextRound()">Suivant →</button>
+    <button class="btn btn-ghost" onclick="goHome()">Accueil</button>
+  </div>
+</div>
+
+<!-- FINAL -->
+<div id="s-final" class="screen">
+  <div class="final-ring">
+    <svg width="160" height="160" viewBox="0 0 160 160">
+      <circle cx="80" cy="80" r="72" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="11"/>
+      <circle id="final-arc" cx="80" cy="80" r="72" fill="none"
+        stroke="rgba(255,255,255,0.75)" stroke-width="11" stroke-linecap="round"/>
+    </svg>
+    <div class="f-center">
+      <span class="fn" id="final-num">0</span>
+      <span class="fp">/ 100</span>
+    </div>
+  </div>
+  <div class="final-grade" id="final-grade"></div>
+  <div class="final-sub" id="final-sub"></div>
+  <div class="history-grid" id="history-grid"></div>
+  <div class="final-btns">
+    <button class="btn btn-primary" onclick="startGame()">Rejouer</button>
+    <button class="btn btn-ghost" onclick="goHome()">Accueil</button>
+  </div>
+</div>
+
+<script>
+const TOTAL=10;
+let round=0,scores=[],best=null,target=null,pickedRgb=null,hue=180,timerInterval=null;
+
+function hslToRgb(h,s,l){
+  h/=360;let r,g,b;
+  if(s===0){r=g=b=l;}
+  else{const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;r=h2r(p,q,h+1/3);g=h2r(p,q,h);b=h2r(p,q,h-1/3);}
+  return[Math.round(r*255),Math.round(g*255),Math.round(b*255)];
+}
+function h2r(p,q,t){if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;}
+function toHex(r,g,b){return'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');}
+function dist(r1,g1,b1,r2,g2,b2){return Math.sqrt((r1-r2)**2+(g1-g2)**2+(b1-b2)**2);}
+function calcScore(d){return Math.round(Math.max(0,(1-d/441.7)*100));}
+function lum(r,g,b){return.299*r+.587*g+.114*b;}
+function randTarget(){const h=Math.random()*360,s=.45+Math.random()*.55,l=.22+Math.random()*.5;const[r,g,b]=hslToRgb(h,s,l);return{r,g,b};}
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('show'));
+  document.getElementById(id).classList.add('show');
+}
+
+function goHome(){
+  if(best!==null)document.getElementById('best-start').textContent=best+'%';
+  show('s-start');
+}
+
+function startGame(){
+  round=0;scores=[];
+  document.getElementById('avg-disp').textContent='—';
+  beginRound();
+}
+
+function beginRound(){
+  target=randTarget();pickedRgb=null;
+  const hex=toHex(target.r,target.g,target.b);
+  document.getElementById('s-memorize').style.background=hex;
+  document.getElementById('mem-hex').textContent=hex.toUpperCase();
+  document.getElementById('mem-round-tag').textContent=`round ${round+1} / ${TOTAL}`;
+  const circ=document.getElementById('timer-circle');
+  const numEl=document.getElementById('timer-num');
+  circ.style.strokeDashoffset=0;
+  numEl.textContent='5';
+  show('s-memorize');
+  clearInterval(timerInterval);
+  let elapsed=0;
+  timerInterval=setInterval(()=>{
+    elapsed+=50;
+    circ.style.strokeDashoffset=Math.round(220*elapsed/5000);
+    numEl.textContent=Math.max(0,Math.ceil((5000-elapsed)/1000));
+    if(elapsed>=5000){clearInterval(timerInterval);showPick();}
+  },50);
+}
+
+function drawSpectrum(){
+  const c=document.getElementById('spectrum');
+  const W=c.offsetWidth||window.innerWidth;
+  const H=c.offsetHeight||200;
+  c.width=W;c.height=H;
+  const ctx=c.getContext('2d');
+  const img=ctx.createImageData(W,H);
+  for(let x=0;x<W;x++){
+    const s=x/W;
+    for(let y=0;y<H;y++){
+      const l=1-y/H;
+      const[r,g,b]=hslToRgb(hue,s,l);
+      const i=(y*W+x)*4;
+      img.data[i]=r;img.data[i+1]=g;img.data[i+2]=b;img.data[i+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+}
+
+function drawHue(){
+  const c=document.getElementById('hue-canvas');
+  const W=c.offsetWidth||window.innerWidth;
+  c.width=W;c.height=36;
+  const ctx=c.getContext('2d');
+  const grd=ctx.createLinearGradient(0,0,W,0);
+  for(let i=0;i<=36;i++){const[r,g,b]=hslToRgb(i*10,1,.5);grd.addColorStop(i/36,`rgb(${r},${g},${b})`);}
+  ctx.fillStyle=grd;ctx.fillRect(0,0,W,36);
+}
+
+function updateHueThumb(){
+  const W=document.getElementById('hue-wrap').offsetWidth;
+  const x=(hue/360)*W;
+  const t=document.getElementById('hue-thumb');
+  t.style.left=Math.round(x)+'px';
+  const[r,g,b]=hslToRgb(hue,1,.5);
+  t.style.background=toHex(r,g,b);
+}
+
+function showPick(){
+  updateProgress();
+  document.getElementById('rnd-disp').textContent=`${round+1}/${TOTAL}`;
+  document.getElementById('pick-hex-disp').textContent='clique sur le spectre';
+  const sw=document.getElementById('pick-swatch');
+  sw.style.background='';sw.textContent='?';sw.style.color='var(--dim)';
+  document.getElementById('cursor-dot').style.display='none';
+  const btn=document.getElementById('ok-btn');
+  btn.style.opacity='.32';btn.style.pointerEvents='none';
+  if(scores.length>0)document.getElementById('avg-disp').textContent=Math.round(scores.reduce((a,b)=>a+b,0)/scores.length)+'%';
+  if(best!==null)document.getElementById('best-disp').textContent=best+'%';
+  show('s-pick');
+  setTimeout(()=>{drawSpectrum();drawHue();updateHueThumb();},40);
+}
+
+function pickColor(cx,cy){
+  const rect=document.getElementById('spectrum').getBoundingClientRect();
+  const x=Math.max(0,Math.min(cx-rect.left,rect.width-1));
+  const y=Math.max(0,Math.min(cy-rect.top,rect.height-1));
+  const ctx=document.getElementById('spectrum').getContext('2d');
+  const px=ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data;
+  pickedRgb=[px[0],px[1],px[2]];
+  const hex=toHex(px[0],px[1],px[2]);
+  const sw=document.getElementById('pick-swatch');
+  sw.style.background=hex;sw.textContent='';
+  document.getElementById('pick-hex-disp').textContent=hex.toUpperCase();
+  const dot=document.getElementById('cursor-dot');
+  dot.style.left=Math.round(x)+'px';dot.style.top=Math.round(y)+'px';dot.style.display='block';
+  const btn=document.getElementById('ok-btn');
+  btn.style.opacity='1';btn.style.pointerEvents='auto';
+}
+
+const specWrap=document.getElementById('spectrum-wrap');
+specWrap.addEventListener('click',e=>pickColor(e.clientX,e.clientY));
+specWrap.addEventListener('touchend',e=>{e.preventDefault();pickColor(e.changedTouches[0].clientX,e.changedTouches[0].clientY);},{passive:false});
+
+const hueWrap=document.getElementById('hue-wrap');
+function setHue(cx){
+  const rect=hueWrap.getBoundingClientRect();
+  const x=Math.max(0,Math.min(cx-rect.left,rect.width));
+  hue=Math.round((x/rect.width)*360);
+  updateHueThumb();drawSpectrum();
+  pickedRgb=null;
+  document.getElementById('cursor-dot').style.display='none';
+  const sw=document.getElementById('pick-swatch');
+  sw.style.background='';sw.textContent='?';sw.style.color='var(--dim)';
+  document.getElementById('pick-hex-disp').textContent='clique sur le spectre';
+  const btn=document.getElementById('ok-btn');
+  btn.style.opacity='.32';btn.style.pointerEvents='none';
+}
+let hueDrag=false;
+hueWrap.addEventListener('mousedown',e=>{hueDrag=true;setHue(e.clientX);});
+document.addEventListener('mousemove',e=>{if(hueDrag)setHue(e.clientX);});
+document.addEventListener('mouseup',()=>{hueDrag=false;});
+hueWrap.addEventListener('touchstart',e=>setHue(e.touches[0].clientX),{passive:true});
+hueWrap.addEventListener('touchmove',e=>{e.preventDefault();setHue(e.touches[0].clientX);},{passive:false});
+
+function submitPick(){
+  if(!pickedRgb)return;
+  const[pr,pg,pb]=pickedRgb;
+  const d=dist(pr,pg,pb,target.r,target.g,target.b);
+  const s=calcScore(d);
+  scores.push(s);
+  const avg=Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
+  if(best===null||avg>best)best=avg;
+  const tHex=toHex(target.r,target.g,target.b);
+  const pHex=toHex(pr,pg,pb);
+  const tc=lum(target.r,target.g,target.b)>130?'#111':'#fff';
+  const pc=lum(pr,pg,pb)>130?'#111':'#fff';
+  document.getElementById('res-compare').innerHTML=`
+    <div class="res-sw" style="background:${tHex};color:${tc}">
+      <span class="rl">cible</span><span class="rh">${tHex.toUpperCase()}</span>
+    </div>
+    <div class="res-sw" style="background:${pHex};color:${pc}">
+      <span class="rl">ton choix</span><span class="rh">${pHex.toUpperCase()}</span>
+    </div>`;
+  document.getElementById('res-num').textContent=s;
+  const msgs=s>=98?'parfait !!':s>=88?'incroyable !':s>=74?'très proche !':s>=56?'pas mal !':s>=36?'encore un peu…':'complètement raté !';
+  document.getElementById('res-msg').textContent=msgs;
+  document.getElementById('next-btn').textContent=round+1>=TOTAL?'Voir mon score final →':'Suivant →';
+  show('s-result');
+}
+
+function nextRound(){
+  round++;
+  if(round>=TOTAL){showFinal();return;}
+  beginRound();
+}
+
+function updateProgress(){
+  const row=document.getElementById('prog');
+  row.innerHTML='';
+  for(let i=0;i<TOTAL;i++){
+    const d=document.createElement('div');
+    d.className='dot';
+    if(i<scores.length)d.classList.add(scores[i]>=50?'ok':'miss');
+    else if(i===round)d.classList.add('cur');
+    row.appendChild(d);
+  }
+}
+
+function showFinal(){
+  const avg=Math.round(scores.reduce((a,b)=>a+b,0)/TOTAL);
+  if(best===null||avg>best)best=avg;
+  document.getElementById('final-num').textContent=avg;
+  const g=avg>=95?['Génie des couleurs','top 1% mondial']:avg>=85?['Œil de lynx !','score exceptionnel']:avg>=70?['Très bon œil !','au-dessus de la moyenne']:avg>=55?['Pas mal !','continue à t\'entraîner']:avg>=35?['En progression…','tu vas y arriver !']:['Daltonien ?','l\'entraînement, c\'est la clé'];
+  document.getElementById('final-grade').textContent=g[0];
+  document.getElementById('final-sub').textContent=g[1]+` — ${TOTAL} rounds`;
+  const grid=document.getElementById('history-grid');
+  grid.innerHTML='';
+  scores.forEach(s=>{
+    const d=document.createElement('div');
+    d.className='hpip';
+    d.style.background=s>=75?'rgba(29,158,117,.28)':s>=50?'rgba(239,159,39,.28)':'rgba(226,75,74,.22)';
+    d.style.color=s>=75?'#5DCAA5':s>=50?'#EF9F27':'#F09595';
+    d.textContent=s;
+    grid.appendChild(d);
+  });
+  show('s-final');
+  setTimeout(()=>{document.getElementById('final-arc').style.strokeDashoffset=Math.round(452*(1-avg/100));},120);
+}
+</script>
+</body>
+</html>
